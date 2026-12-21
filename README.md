@@ -1,0 +1,126 @@
+# suzico
+
+suzico は、Git や任意のコマンドから作業状態を定期収集し、コーディングエージェントがまとめた「いまやっていること」をブラウザに表示するツールです。
+
+## 起動
+
+Go 1.25 以降で `go build -buildvcs=false -o suzico .` を実行します。Windows では出力名を `suzico.exe` にします。実行ファイルを PATH に置き、作業リポジトリで次を実行します。
+
+```sh
+suzico init
+```
+
+`.suzico/config.toml` の `[summarizer].command` にエージェントの起動コマンドを設定し、同じディレクトリで `suzico` を起動します。ブラウザで `http://127.0.0.1:8765/` を開くと、最新の要約が自動で表示されます。OBS で使う場合は、同じ URL をブラウザソースに指定します。
+
+`.suzico/config.toml` は自動で読み込まれます。別の TOML を使う場合は `suzico -config <path>` を指定します。相対パスの基準は起動時のカレントディレクトリです。Git を使う場合は Git CLI、要約には設定で指定したコマンドが必要です。
+
+## 設定
+
+`command` 以外は既定値で起動できます。以下は設定できる項目の例です。
+
+```toml
+[server]
+listen = "127.0.0.1:8765"
+
+[observer]
+interval = "60s"
+timeout = "10s"
+retention = "3h"
+
+[observer.git]
+enabled = true
+dir = "."
+include_diff = true
+
+[[observer.command]]
+name = "changed-files"
+command = ["git", "diff", "--stat"]
+dir = "."
+
+[summarizer]
+command = ["./your-agent-adapter"]
+prompt = "今の作業と直近の進展を、それぞれ日本語で1行にしてください。"
+format = "text"
+history = 5
+timeout = "45s"
+```
+
+`[[observer.command]]` は必要な数だけ追加でき、各コマンドの標準出力を保存します。`command` は実行ファイルと引数を並べた配列です。パイプなどのシェル構文を使う場合は、シェルを明示してください。Git observer はブランチ、作業ツリーの状態、直近5コミット、ステージ済みと未ステージの差分を取得します。
+
+`.suzico/snapshots/` には収集回ごとのフォルダが作られます。初期設定では取得から3時間経つと、過去の起動分も含めて自動削除します。期限は起動時と実行中の1分ごとに確認し、要約が参照中のファイルは次回の確認に回します。`retention = "0s"` で自動削除を無効にできます。要約に使う履歴は起動ごとに初期化されます。
+
+### 要約の書式
+
+既定の `format = "text"` では、要約をプレーンテキストで表示します。Markdown を使う場合は、既存の `[summarizer]` に次を設定します。
+
+```toml
+format = "markdown"
+prompt = "『いまの作業』を見出しにし、進展を箇条書きで2項目まで。変更したファイル名はインラインコードにしてください。"
+```
+
+見出し、強調、取り消し線、リスト、引用、表、コードを使えます。suzico は許可リストにある書式だけを表示します。リンクはラベルの文字だけを表示し、画像や埋め込みは除外します。
+
+## エージェントを接続する
+
+要約コマンドはカレントディレクトリで実行され、以下の入出力を使います。
+
+| 項目 | 受け渡し |
+| --- | --- |
+| システムプロンプト | `SUZICO_SYSTEM_PROMPT_FILE` が指すファイル。引数を `{system_prompt_file}` にするとファイルパス、`{system_prompt}` にすると本文に展開される |
+| ユーザープロンプト | 標準入力 |
+| 画面に表示する最終回答 | UTF-8 の標準出力。8 KiB まで。`format` に応じてプレーンテキストまたは Markdown |
+| 進捗と診断 | 標準エラー |
+
+エージェントの CLI がこの入出力に対応していれば直接指定できます。引数の組み立てや応答形式の変換が必要な場合はアダプターを指定します。たとえば、Codex CLI に接続する Python アダプターは次のように書けます。
+
+```python
+import json
+import os
+from pathlib import Path
+
+system = Path(os.environ["SUZICO_SYSTEM_PROMPT_FILE"]).read_text(encoding="utf-8")
+args = [
+    "codex", "-a", "never", "exec", "--sandbox", "read-only", "--ephemeral",
+    "-c", f"developer_instructions={json.dumps(system, ensure_ascii=False)}", "-",
+]
+os.execvp(args[0], args)
+```
+
+これを `summarize.py` に保存し、`command = ["python3", "summarize.py"]` と設定します。Windows で Python の実行ファイル名が `python` の場合は、配列の先頭を `python` にします。
+
+## 処理の流れ
+
+```mermaid
+flowchart TD
+    Config[".suzico/config.toml"] --> Start["suzico 起動"]
+    Start --> Collect["Git とカスタムコマンドで状態を収集<br/>起動直後と既定で60秒ごと"]
+    Collect --> Save["収集回ごとに出力と manifest.json を保存"]
+    Save --> Snapshots[(".suzico/snapshots/")]
+    Save -->|"要約に使える状態あり"| History["今回の起動で保存した履歴を保存期限内から選び<br/>参照先をシステムプロンプトにまとめる"]
+    Config -.->|"起動コマンドとユーザープロンプト"| Agent
+    History --> Agent["コーディングエージェントが要約"]
+    Agent -->|"成功"| Display["表示状態を更新<br/>Markdown は許可した書式だけを表示"]
+    Save -->|"保存失敗または収集の全件失敗"| Failure["最後に成功した要約を保持<br/>更新失敗を表示"]
+    History -->|"要約対象なし"| Failure
+    Agent -->|"失敗"| Failure
+    Failure --> Display
+    Start --> Server["HTTP サーバー"]
+    Display --> Server
+    Server --> Browser["ブラウザが / で表示ページを開き<br/>/api/summary を2秒ごとに確認"]
+    Start --> Cleanup["起動時と1分ごとに保存期限を確認<br/>参照されていない期限切れの状態を削除"]
+    Cleanup -.-> Snapshots
+```
+
+要約は1件ずつ実行します。エージェントの実行中も収集は続き、次の要約はその時点の最新の状態を使います。
+
+## ソース構成
+
+| 場所 | 担当 |
+| --- | --- |
+| `main.go` | CLI 引数と終了シグナル |
+| `internal/app` | 起動・停止、収集と要約のスケジュール、要約が参照する履歴 |
+| `internal/config`、`internal/workspace` | TOML の読み込み・初期化と `.suzico/` 配下のパス |
+| `internal/observer` | Git とカスタムコマンドの観測 |
+| `internal/snapshot` | スナップショットとマニフェストの保存・期限切れ削除 |
+| `internal/summarizer`、`internal/process` | エージェントの入出力とシステムプロンプト、共通の外部プロセス実行 |
+| `internal/server` | 表示状態、HTTP API、埋め込みの表示ページ |
