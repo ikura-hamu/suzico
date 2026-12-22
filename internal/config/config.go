@@ -72,7 +72,7 @@ func Load(path, cwd string) (Config, error) {
 	if err != nil {
 		return cfg, err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	if err := toml.NewDecoder(file).DisallowUnknownFields().Decode(&cfg); err != nil {
 		return cfg, err
 	}

@@ -41,7 +41,7 @@ func run(ctx context.Context, args []string) error {
 	}
 	flags := flag.NewFlagSet("suzico", flag.ContinueOnError)
 	flags.Usage = func() {
-		fmt.Fprintln(flags.Output(), "Usage: suzico [-config path] | suzico init")
+		_, _ = fmt.Fprintln(flags.Output(), "Usage: suzico [-config path] | suzico init")
 		flags.PrintDefaults()
 	}
 	defaultConfig := filepath.Join(workspace.Directory, workspace.ConfigFile)

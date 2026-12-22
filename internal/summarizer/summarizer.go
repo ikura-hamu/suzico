@@ -30,7 +30,7 @@ func Summarize(ctx context.Context, opts Options, manifests []string) (string, e
 	if err != nil {
 		return "", err
 	}
-	defer os.RemoveAll(job)
+	defer func() { _ = os.RemoveAll(job) }()
 	systemPath := filepath.Join(job, "system.txt")
 	if err := os.WriteFile(systemPath, []byte(systemPrompt), 0600); err != nil {
 		return "", err

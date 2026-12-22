@@ -83,7 +83,7 @@ func (s *Store) Save(at time.Time, results []observer.Result) (Entry, error) {
 	if err != nil {
 		return Entry{}, err
 	}
-	defer os.RemoveAll(tmp)
+	defer func() { _ = os.RemoveAll(tmp) }()
 	observations := make([]manifestObservation, 0, len(results))
 	for _, result := range results {
 		observations = append(observations, manifestObservation{Name: result.Name, File: result.File, Error: result.Error, Truncated: result.Truncated})

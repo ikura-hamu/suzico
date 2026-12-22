@@ -30,12 +30,12 @@ func Run(parent context.Context, cfg config.Config, cwd string) error {
 	if err != nil {
 		return err
 	}
-	defer store.Close()
+	defer func() { _ = store.Close() }()
 	listener, err := net.Listen("tcp", cfg.Server.Listen)
 	if err != nil {
 		return err
 	}
-	defer listener.Close()
+	defer func() { _ = listener.Close() }()
 	store.Prune(time.Now(), nil)
 	if err := store.StartRun(); err != nil {
 		return err

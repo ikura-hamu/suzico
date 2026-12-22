@@ -126,3 +126,9 @@ flowchart TD
 | `internal/snapshot` | スナップショットとマニフェストの保存・期限切れ削除 |
 | `internal/summarizer`、`internal/process` | エージェントの入出力とシステムプロンプト、共通の外部プロセス実行 |
 | `internal/server` | 表示状態、HTTP API、埋め込みの表示ページ |
+
+## CI とリリース
+
+GitHub Actions は push ごとに `gofmt` のチェック、`go test ./...`、`golangci-lint` を実行します。
+
+リリースするコミットに `v0.1.0` のようなバージョンタグを付けて push すると、CI の通過後に GoReleaser が GitHub Release を公開します。macOS、Linux、Windows の amd64 と arm64 向けアーカイブと `checksums.txt` が添付されます。
