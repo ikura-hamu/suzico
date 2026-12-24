@@ -3,10 +3,10 @@ package app
 import (
 	"context"
 	"log"
-	"slices"
 	"sync"
 	"time"
 
+	"suzico/internal/config"
 	"suzico/internal/observer"
 	"suzico/internal/server"
 	"suzico/internal/snapshot"
@@ -16,9 +16,10 @@ import (
 type pipeline struct {
 	store        *snapshot.Store
 	display      *server.Display
-	observer     observer.Options
-	summarizer   summarizer.Options
-	interval     time.Duration
+	settings     func() config.Config
+	cwd          string
+	stateDir     string
+	jobsDir      string
 	historyLimit int
 	updates      chan struct{}
 
@@ -30,19 +31,17 @@ type pipeline struct {
 }
 
 func (p *pipeline) collect(ctx context.Context) {
-	ticker := time.NewTicker(p.interval)
+	cfg := p.settings()
+	interval := cfg.Observer.Interval.Duration
+	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for ctx.Err() == nil {
 		at := time.Now()
-		results := observer.Collect(ctx, p.observer)
+		results := observer.Collect(ctx, observerOptions(cfg, p.stateDir))
 		if ctx.Err() != nil {
 			return
 		}
-		entry, err := p.store.Save(at, results)
-		if err != nil {
-			log.Printf("save snapshot: %v", err)
-		}
-		p.publish(entry, err == nil && slices.ContainsFunc(results, func(result observer.Result) bool { return result.Error == "" }))
+		p.record(at, results)
 		select {
 		case p.updates <- struct{}{}:
 		default:
@@ -51,6 +50,11 @@ func (p *pipeline) collect(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+			cfg = p.settings()
+			if next := cfg.Observer.Interval.Duration; next != interval {
+				ticker.Reset(next)
+				interval = next
+			}
 		}
 	}
 }
@@ -63,7 +67,8 @@ func (p *pipeline) summarize(ctx context.Context) {
 			return
 		case <-p.updates:
 		}
-		sequence, entries := p.acquire(handled, time.Now())
+		cfg := p.settings()
+		sequence, entries := p.acquire(handled, time.Now(), cfg.Summarizer.History, cfg.Observer.Retention.Duration)
 		if sequence == handled {
 			continue
 		}
@@ -76,7 +81,8 @@ func (p *pipeline) summarize(ctx context.Context) {
 		for _, entry := range entries {
 			manifests = append(manifests, p.store.ManifestPath(entry))
 		}
-		text, err := summarizer.Summarize(ctx, p.summarizer, manifests)
+		opts := summarizerOptions(cfg, p.cwd, p.jobsDir)
+		text, err := summarizer.Summarize(ctx, opts, manifests)
 		p.release()
 		if ctx.Err() != nil {
 			return
@@ -86,7 +92,7 @@ func (p *pipeline) summarize(ctx context.Context) {
 			p.display.Fail()
 			continue
 		}
-		p.display.Update(text, entries[len(entries)-1].ObservedAt)
+		p.display.Update(text, entries[len(entries)-1].ObservedAt, opts.Markdown)
 	}
 }
 
@@ -98,7 +104,7 @@ func (p *pipeline) prunePeriodically(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case now := <-ticker.C:
-			p.prune(now)
+			p.prune(now, p.settings().Observer.Retention.Duration)
 		}
 	}
 }

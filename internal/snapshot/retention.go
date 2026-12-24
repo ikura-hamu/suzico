@@ -17,13 +17,13 @@ var (
 	snapshotName = regexp.MustCompile(`^[0-9]{8}T[0-9]{6}\.[0-9]{9}Z-[0-9]+$`)
 )
 
-func (s *Store) Expired(at, now time.Time) bool {
-	return s.retention > 0 && !now.Before(at.Add(s.retention))
+func Expired(at, now time.Time, retention time.Duration) bool {
+	return retention > 0 && !now.Before(at.Add(retention))
 }
 
 // Prune deletes expired snapshots, excluding entries currently used by a summarizer.
-func (s *Store) Prune(now time.Time, inUse []Entry) {
-	if s.retention == 0 {
+func (s *Store) Prune(now time.Time, retention time.Duration, inUse []Entry) {
+	if retention == 0 {
 		return
 	}
 	runs, err := fs.ReadDir(s.root.FS(), ".")
@@ -35,11 +35,11 @@ func (s *Store) Prune(now time.Time, inUse []Entry) {
 		if !run.IsDir() || !runName.MatchString(run.Name()) {
 			continue
 		}
-		s.pruneRun(run.Name(), now, inUse)
+		s.pruneRun(run.Name(), now, retention, inUse)
 	}
 }
 
-func (s *Store) pruneRun(run string, now time.Time, inUse []Entry) {
+func (s *Store) pruneRun(run string, now time.Time, retention time.Duration, inUse []Entry) {
 	dirs, err := fs.ReadDir(s.root.FS(), run)
 	if err != nil {
 		log.Printf("list snapshots in %s: %v", run, err)
@@ -53,7 +53,7 @@ func (s *Store) pruneRun(run string, now time.Time, inUse []Entry) {
 		if slices.ContainsFunc(inUse, func(entry Entry) bool { return entry.path == path }) {
 			continue
 		}
-		if err := s.pruneSnapshot(path, dir.Name(), now); err != nil {
+		if err := s.pruneSnapshot(path, dir.Name(), now, retention); err != nil {
 			log.Printf("prune snapshot %s: %v", path, err)
 		}
 	}
@@ -63,7 +63,7 @@ func (s *Store) pruneRun(run string, now time.Time, inUse []Entry) {
 	}
 }
 
-func (s *Store) pruneSnapshot(path, id string, now time.Time) error {
+func (s *Store) pruneSnapshot(path, id string, now time.Time, retention time.Duration) error {
 	marker := filepath.Join(path, manifestFile)
 	info, err := s.root.Lstat(marker)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -81,7 +81,7 @@ func (s *Store) pruneSnapshot(path, id string, now time.Time) error {
 	}
 	var metadata manifest
 	if json.Unmarshal(data, &metadata) != nil || metadata.Version != 1 || metadata.ObservedAt.IsZero() ||
-		!strings.HasPrefix(id, metadata.ObservedAt.UTC().Format(snapshotTime)+"-") || !s.Expired(metadata.ObservedAt, now) {
+		!strings.HasPrefix(id, metadata.ObservedAt.UTC().Format(snapshotTime)+"-") || !Expired(metadata.ObservedAt, now, retention) {
 		return nil
 	}
 	entries, err := fs.ReadDir(s.root.FS(), filepath.ToSlash(path))

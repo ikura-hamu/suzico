@@ -10,9 +10,9 @@ import (
 )
 
 func TestOverlay(t *testing.T) {
-	display := NewDisplay(false)
+	display := NewDisplay()
 	text := "本文\n<img src=x>"
-	display.Update(text, time.Now().UTC())
+	display.Update(text, time.Now().UTC(), false)
 	display.Fail()
 	endpoint := New(display).Handler
 	res := httptest.NewRecorder()
@@ -45,8 +45,8 @@ func TestMarkdownOverlay(t *testing.T) {
 
 <div style="color: red">HTML ブロック</div>
 `
-	display := NewDisplay(true)
-	display.Update(text, time.Now().UTC())
+	display := NewDisplay()
+	display.Update(text, time.Now().UTC(), true)
 	display.Fail()
 	res := httptest.NewRecorder()
 	New(display).Handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/api/summary", nil))

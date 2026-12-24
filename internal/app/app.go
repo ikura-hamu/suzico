@@ -18,7 +18,7 @@ import (
 	"suzico/internal/workspace"
 )
 
-func Run(parent context.Context, cfg config.Config, cwd string) error {
+func Run(parent context.Context, cfg config.Config, cwd, reloadPath string) error {
 	dir := filepath.Join(cwd, workspace.Directory)
 	jobs := filepath.Join(dir, workspace.Jobs)
 	for _, path := range []string{dir, jobs} {
@@ -26,7 +26,7 @@ func Run(parent context.Context, cfg config.Config, cwd string) error {
 			return err
 		}
 	}
-	store, err := snapshot.Open(dir, cfg.Observer.Retention.Duration)
+	store, err := snapshot.Open(dir)
 	if err != nil {
 		return err
 	}
@@ -36,34 +36,39 @@ func Run(parent context.Context, cfg config.Config, cwd string) error {
 		return err
 	}
 	defer func() { _ = listener.Close() }()
-	store.Prune(time.Now(), nil)
+	retention := cfg.Observer.Retention.Duration
+	store.Prune(time.Now(), retention, nil)
 	if err := store.StartRun(); err != nil {
 		return err
 	}
 
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
-	markdown := cfg.Summarizer.Format == "markdown"
-	display := server.NewDisplay(markdown)
+	settings := func() config.Config { return cfg }
+	historyLimit := cfg.Summarizer.History
+	if reloadPath != "" {
+		settings = config.NewReloader(reloadPath, cwd, cfg).Current
+		// Keep available entries so a larger history setting can take effect immediately.
+		historyLimit = 0
+	}
+	display := server.NewDisplay()
 	httpServer := server.New(display)
+	httpServer.BaseContext = func(net.Listener) context.Context { return ctx }
 	serverDone := make(chan error, 1)
 	pipe := pipeline{
-		store:    store,
-		display:  display,
-		observer: observerOptions(cfg, dir),
-		summarizer: summarizer.Options{
-			Command: cfg.Summarizer.Command, Prompt: cfg.Summarizer.Prompt,
-			Timeout: cfg.Summarizer.Timeout.Duration, Dir: cwd, JobsDir: jobs,
-			Markdown: markdown,
-		},
-		interval:     cfg.Observer.Interval.Duration,
-		historyLimit: cfg.Summarizer.History,
+		store:        store,
+		display:      display,
+		settings:     settings,
+		cwd:          cwd,
+		stateDir:     dir,
+		jobsDir:      jobs,
+		historyLimit: historyLimit,
 		updates:      make(chan struct{}, 1),
 	}
 	var workers sync.WaitGroup
 	workers.Go(func() { pipe.collect(ctx) })
 	workers.Go(func() { pipe.summarize(ctx) })
-	if cfg.Observer.Retention.Duration > 0 {
+	if retention > 0 || reloadPath != "" {
 		workers.Go(func() { pipe.prunePeriodically(ctx) })
 	}
 	go func() { serverDone <- httpServer.Serve(listener) }()
@@ -96,4 +101,12 @@ func observerOptions(cfg config.Config, dir string) observer.Options {
 		opts.Commands = append(opts.Commands, observer.Command{Name: command.Name, Args: command.Command, Dir: command.Dir})
 	}
 	return opts
+}
+
+func summarizerOptions(cfg config.Config, cwd, jobsDir string) summarizer.Options {
+	return summarizer.Options{
+		Command: cfg.Summarizer.Command, Prompt: cfg.Summarizer.Prompt,
+		Timeout: cfg.Summarizer.Timeout.Duration, Dir: cwd, JobsDir: jobsDir,
+		Markdown: cfg.Summarizer.Format == "markdown",
+	}
 }

@@ -15,14 +15,15 @@ import (
 
 func TestRetention(t *testing.T) {
 	cwd := t.TempDir()
-	state := testStore(t, cwd, 3*time.Hour)
+	state := testStore(t, cwd)
+	retention := 3 * time.Hour
 	at := time.Now().UTC()
 	entry := saveFixture(t, state, at)
 	other := filepath.Join(state.root.Name(), state.run, "notes.txt")
 	writeTestFile(t, other, "keep")
-	state.Prune(at.Add(3*time.Hour), []Entry{entry})
+	state.Prune(at.Add(retention), retention, []Entry{entry})
 	assertSnapshot(t, state, entry, true)
-	state.Prune(at.Add(3*time.Hour-time.Nanosecond), nil)
+	state.Prune(at.Add(retention-time.Nanosecond), retention, nil)
 	assertSnapshot(t, state, entry, true)
 	if err := state.StartRun(); err != nil {
 		t.Fatal(err)
@@ -33,30 +34,29 @@ func TestRetention(t *testing.T) {
 		if err := os.Chmod(path, 0500); err != nil {
 			t.Fatal(err)
 		}
-		state.Prune(at.Add(3*time.Hour), nil)
+		state.Prune(at.Add(retention), retention, nil)
 		if err := os.Chmod(path, 0700); err != nil {
 			t.Fatal(err)
 		}
 		assertSnapshot(t, state, entry, true)
 	}
-	state.Prune(at.Add(3*time.Hour), nil)
+	state.Prune(at.Add(retention), retention, nil)
 	assertSnapshot(t, state, entry, false)
 	assertSnapshot(t, state, newer, true)
 	if readTestFile(t, other) != "keep" {
 		t.Fatal("unmanaged file changed")
 	}
-	state.retention = 0
-	state.Prune(at.Add(24*time.Hour), nil)
+	state.Prune(at.Add(24*time.Hour), 0, nil)
 	assertSnapshot(t, state, newer, true)
 }
 
-func testStore(t *testing.T, cwd string, retention time.Duration) *Store {
+func testStore(t *testing.T, cwd string) *Store {
 	t.Helper()
 	dir := filepath.Join(cwd, workspace.Directory)
 	if err := workspace.EnsureDir(dir); err != nil {
 		t.Fatal(err)
 	}
-	state, err := Open(dir, retention)
+	state, err := Open(dir)
 	if err != nil {
 		t.Fatal(err)
 	}

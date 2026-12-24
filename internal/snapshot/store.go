@@ -37,13 +37,12 @@ type Entry struct {
 }
 
 type Store struct {
-	run       string
-	root      *os.Root
-	lock      *flock.Flock
-	retention time.Duration
+	run  string
+	root *os.Root
+	lock *flock.Flock
 }
 
-func Open(dir string, retention time.Duration) (*Store, error) {
+func Open(dir string) (*Store, error) {
 	snapshots := filepath.Join(dir, workspace.Snapshots)
 	if err := workspace.EnsureDir(snapshots); err != nil {
 		return nil, err
@@ -61,7 +60,7 @@ func Open(dir string, retention time.Duration) (*Store, error) {
 		_ = lock.Close()
 		return nil, err
 	}
-	return &Store{root: root, lock: lock, retention: retention}, nil
+	return &Store{root: root, lock: lock}, nil
 }
 
 func (s *Store) Close() error { return errors.Join(s.root.Close(), s.lock.Close()) }

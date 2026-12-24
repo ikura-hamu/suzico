@@ -10,11 +10,13 @@ import (
 //go:embed web/index.html web/overlay.css web/overlay.js
 var web embed.FS
 
+const writeTimeout = 5 * time.Second
+
 func New(display *Display) *http.Server {
 	return &http.Server{
 		Handler:           handler(display),
 		ReadHeaderTimeout: 5 * time.Second,
-		WriteTimeout:      5 * time.Second,
+		WriteTimeout:      writeTimeout,
 		IdleTimeout:       60 * time.Second,
 	}
 }
@@ -37,7 +39,11 @@ func handler(display *Display) http.Handler {
 	}
 	mux.HandleFunc("GET /api/summary", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		_ = json.NewEncoder(w).Encode(display.get())
+		value, _ := display.current()
+		_ = json.NewEncoder(w).Encode(value)
+	})
+	mux.HandleFunc("GET /api/summary/events", func(w http.ResponseWriter, r *http.Request) {
+		streamSummary(w, r, display)
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")

@@ -16,6 +16,12 @@ suzico init
 
 `.suzico/config.toml` は自動で読み込まれます。別の TOML を使う場合は `suzico -config <path>` を指定します。相対パスの基準は起動時のカレントディレクトリです。Git を使う場合は Git CLI、要約には設定で指定したコマンドが必要です。
 
+`suzico --hot-reload` で起動すると、実行中に保存した TOML を次の観測・要約から使います。`-config <path>` で指定したファイルでも使えます。プロンプト、起動コマンドに渡すモデル引数、表示形式、収集設定を変更できます。実行中のコマンドには起動時点の設定を使い、TOML を読み込めない間は最後に読み込めた設定で続行します。`server.listen` の変更は再起動時に反映されます。
+
+### 要約を端末で試す
+
+作業リポジトリで `suzico preview` を実行すると、現在の状態を1回観測し、設定済みのエージェントの要約を標準出力に表示します。別の設定で試す場合は `suzico preview -config <path>` を使います。Markdown モードでは Markdown のテキストを表示します。プレビューの観測データは一時フォルダに保存され、終了時に削除されます。
+
 ## 設定
 
 `command` 以外は既定値で起動できます。以下は設定できる項目の例です。
@@ -108,7 +114,7 @@ flowchart TD
     Failure --> Display
     Start --> Server["HTTP サーバー"]
     Display --> Server
-    Server --> Browser["ブラウザが / で表示ページを開き<br/>/api/summary を2秒ごとに確認"]
+    Server --> Browser["ブラウザが / で表示ページを開き<br/>/api/summary/events から SSE で更新を受信"]
     Start --> Cleanup["起動時と1分ごとに保存期限を確認<br/>参照されていない期限切れの状態を削除"]
     Cleanup -.-> Snapshots
 ```

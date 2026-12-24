@@ -47,22 +47,12 @@ function render(value, connected) {
   fit();
 }
 
-async function poll() {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 1800);
-  try {
-    const response = await fetch('/api/summary', { signal: controller.signal, cache: 'no-store' });
-    if (!response.ok) throw new Error(response.statusText);
-    latest = await response.json();
-    render(latest, true);
-  } catch {
-    render(latest, false);
-  } finally {
-    clearTimeout(timeout);
-    setTimeout(poll, 2000);
-  }
-}
-
 window.addEventListener('resize', fit);
 fit();
-poll();
+
+const events = new EventSource('/api/summary/events');
+events.addEventListener('message', event => {
+  latest = JSON.parse(event.data);
+  render(latest, true);
+});
+events.addEventListener('error', () => render(latest, false));

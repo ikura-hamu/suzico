@@ -13,37 +13,47 @@ type summary struct {
 }
 
 type Display struct {
-	markdown bool
-	mu       sync.RWMutex
-	value    summary
+	mu      sync.RWMutex
+	value   summary
+	changed chan struct{}
 }
 
-func NewDisplay(markdown bool) *Display {
-	return &Display{markdown: markdown, value: summary{Status: "waiting"}}
+func NewDisplay() *Display {
+	return &Display{value: summary{Status: "waiting"}, changed: make(chan struct{})}
 }
 
-func (d *Display) Update(text string, observedAt time.Time) {
+func (d *Display) Update(text string, observedAt time.Time, markdown bool) {
 	next := summary{Status: "ready", Text: text, ObservedAt: &observedAt}
-	if d.markdown {
+	if markdown {
 		next.HTML = renderMarkdown(text)
 	}
 	d.mu.Lock()
 	d.value = next
+	d.notify()
 	d.mu.Unlock()
 }
 
 func (d *Display) Fail() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	status := "stale"
 	if d.value.Text == "" {
-		d.value.Status = "unavailable"
-	} else {
-		d.value.Status = "stale"
+		status = "unavailable"
+	}
+	if d.value.Status != status {
+		d.value.Status = status
+		d.notify()
 	}
 }
 
-func (d *Display) get() summary {
+// notify wakes every stream without waiting for slow clients. The caller holds mu.
+func (d *Display) notify() {
+	close(d.changed)
+	d.changed = make(chan struct{})
+}
+
+func (d *Display) current() (summary, <-chan struct{}) {
 	d.mu.RLock()
 	defer d.mu.RUnlock()
-	return d.value
+	return d.value, d.changed
 }
