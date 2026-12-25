@@ -48,7 +48,8 @@ func handler(display *Display) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'")
+		// OBS applies browser-source custom CSS by adding an inline style element.
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; style-src-elem 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'")
 		mux.ServeHTTP(w, r)
 	})
 }

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja">
+<html lang="ja" class="suzico-root">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,12 +7,11 @@
     <link rel="stylesheet" href="/overlay.css">
     <script defer src="/overlay.js"></script>
   </head>
-  <body>
-    <main class="overlay" data-status="waiting">
-      <div class="summary" aria-live="polite">要約を準備中</div>
-      <footer class="meta" hidden>
-        <span class="status" role="status"></span>
-        <time class="observed"></time>
+  <body class="suzico-page">
+    <main class="overlay suzico-overlay" data-status="waiting">
+      <div class="summary suzico-summary" aria-live="polite">要約を準備中</div>
+      <footer class="meta suzico-meta" hidden>
+        <span class="status suzico-status" role="status"></span>
       </footer>
     </main>
   </body>

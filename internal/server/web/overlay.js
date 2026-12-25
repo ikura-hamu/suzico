@@ -2,9 +2,7 @@ const overlay = document.querySelector('.overlay');
 const summary = document.querySelector('.summary');
 const footer = document.querySelector('.meta');
 const status = document.querySelector('.status');
-const observed = document.querySelector('.observed');
-const clock = new Intl.DateTimeFormat('ja-JP', { timeStyle: 'medium' });
-let latest = { status: 'waiting', summary: '', observed_at: null };
+let latest = { status: 'waiting', summary: '' };
 let renderedText = summary.textContent;
 let renderedHTML = '';
 
@@ -25,10 +23,9 @@ function render(value, connected) {
   const text = value.summary || (current === 'waiting' ? '要約を準備中' : '要約を取得できません');
   const html = value.summary_html || '';
   const statusText = current === 'stale' ? '更新できません' : '';
-  const timeText = value.observed_at ? clock.format(new Date(value.observed_at)) : '';
   const bodyChanged = renderedText !== text || renderedHTML !== html;
   const changed = bodyChanged || overlay.dataset.status !== current ||
-    status.textContent !== statusText || observed.dateTime !== (value.observed_at || '');
+    status.textContent !== statusText;
   if (!changed) return;
   overlay.dataset.status = current;
   if (bodyChanged) {
@@ -41,9 +38,7 @@ function render(value, connected) {
     renderedHTML = html;
   }
   status.textContent = statusText;
-  observed.dateTime = value.observed_at || '';
-  observed.textContent = timeText;
-  footer.hidden = !statusText && !timeText;
+  footer.hidden = !statusText;
   fit();
 }
 

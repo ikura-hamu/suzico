@@ -68,6 +68,33 @@ prompt = "『いまの作業』を見出しにし、進展を箇条書きで2項
 
 見出し、強調、取り消し線、リスト、引用、表、コードを使えます。suzico は許可リストにある書式だけを表示します。リンクはラベルの文字だけを表示し、画像や埋め込みは除外します。
 
+### カスタムCSS
+
+OBS のブラウザソースの「カスタム CSS」欄で、表示ページの各要素を指定できます。
+
+| セレクター | 要素 |
+| --- | --- |
+| `.suzico-root` | ページのルート（`html`） |
+| `.suzico-page` | ページ全体（`body`） |
+| `.suzico-overlay` | 要約カード |
+| `.suzico-summary` | 要約本文 |
+| `.suzico-meta` | カード下部の状態表示欄 |
+| `.suzico-status` | 「更新できません」のメッセージ |
+
+たとえば、カードの背景色と本文の文字サイズを変更するには、次の CSS を指定します。
+
+```css
+.suzico-page .suzico-overlay {
+  background: rgb(15 23 42 / 80%);
+}
+
+.suzico-page .suzico-summary {
+  font-size: 24px;
+}
+```
+
+Markdown の見出しやリストは `.suzico-summary h2` や `.suzico-summary ul` で指定できます。
+
 ## エージェントを接続する
 
 要約コマンドはカレントディレクトリで実行され、以下の入出力を使います。
