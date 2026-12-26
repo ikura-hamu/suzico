@@ -3,7 +3,9 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -95,7 +97,13 @@ func Load(path, cwd string) (Config, error) {
 	if !cfg.Observer.Git.Enabled && len(cfg.Observer.Commands) == 0 {
 		return cfg, errors.New("enable Git or configure at least one command observer")
 	}
-	if cfg.Server.CSSFile != "" {
+	if css := cfg.Server.CSSFile; !filepath.IsAbs(css) && strings.Contains(css, "://") {
+		u, err := url.Parse(css)
+		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" || u.User != nil {
+			return cfg, errors.New("server.css_file must be a local path or an HTTP(S) URL without credentials")
+		}
+		cfg.Server.CSSFile = u.String()
+	} else if css != "" {
 		cfg.Server.CSSFile = workspace.Resolve(cwd, cfg.Server.CSSFile)
 	}
 	cfg.Observer.Git.Dir = workspace.Resolve(cwd, cfg.Observer.Git.Dir)

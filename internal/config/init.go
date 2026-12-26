@@ -11,7 +11,7 @@ import (
 
 const (
 	starterConfig = `[server]
-# css_file = ".suzico/style.css"
+# css_file = ".suzico/style.css" # Local path or HTTP(S) URL.
 
 [summarizer]
 # Set the executable and its arguments, for example ["./summarize"]

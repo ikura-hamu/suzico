@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 )
 
@@ -46,6 +47,16 @@ func handler(display *Display, cssFile func() string) http.Handler {
 		}
 		path := cssFile()
 		if path == "" {
+			return
+		}
+		if strings.HasPrefix(path, "https://") || strings.HasPrefix(path, "http://") {
+			data, err := fetchCSS(r.Context(), path)
+			if err != nil {
+				log.Printf("server.css_file: %v", err)
+				http.Error(w, "stylesheet unavailable", http.StatusBadGateway)
+				return
+			}
+			_, _ = w.Write(data)
 			return
 		}
 		data, err := os.ReadFile(path)
