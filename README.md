@@ -29,6 +29,7 @@ suzico init
 ```toml
 [server]
 listen = "127.0.0.1:8765"
+# css_file = ".suzico/style.css"
 
 [observer]
 interval = "60s"
@@ -68,24 +69,49 @@ prompt = "『いまの作業』を見出しにし、進展を箇条書きで2項
 
 見出し、強調、取り消し線、リスト、引用、表、コードを使えます。suzico は許可リストにある書式だけを表示します。リンクはラベルの文字だけを表示し、画像や埋め込みは除外します。
 
+### 既定の表示例
+
+カスタム CSS を設定していない場合の表示です。背景は透明で、以下の例ではブラウザの白い背景が見えています。
+
+**テキスト**
+
+![ブラウザの左下に2行の要約を表示](docs/suzico-text.png)
+
+**Markdown**
+
+![見出しと箇条書きで要約を表示](docs/suzico-markdown.png)
+
 ### カスタムCSS
 
-OBS のブラウザソースの「カスタム CSS」欄で、表示ページの各要素を指定できます。
+既定では透明な背景に要約を下寄せで表示します。OBS ではブラウザソースの「カスタム CSS」欄を引き続き使えます。通常のブラウザでもスタイルを適用するには、設定ファイルの `[server]` に `css_file` を追加します。
+
+```toml
+[server]
+css_file = ".suzico/style.css"
+```
+
+相対パスは suzico を起動したディレクトリが基準です。指定したファイルだけを `/custom.css` で配信し、既定の CSS の後に読み込みます。ファイルが読めない場合はログにエラーを出し、既定の表示を続けます。
+
+CSS を編集したらページを再読み込みしてください。`css_file` のパスを変更した場合は suzico の再起動も必要です。`--hot-reload` で起動している場合はページの再読み込みだけで反映されます。
+
+従来のカード表示を使うには、[以前のスタイル](examples/classic.css) を `.suzico/style.css` に保存してください。既存の CSS が従来の配色や余白を前提にしている場合は、そのファイルの末尾に追記できます。
 
 | セレクター | 要素 |
 | --- | --- |
 | `.suzico-root` | ページのルート（`html`） |
 | `.suzico-page` | ページ全体（`body`） |
-| `.suzico-overlay` | 要約カード |
+| `.suzico-overlay` | 要約の表示領域 |
 | `.suzico-summary` | 要約本文 |
-| `.suzico-meta` | カード下部の状態表示欄 |
+| `.suzico-meta` | 要約下部の状態表示欄 |
 | `.suzico-status` | 「更新できません」のメッセージ |
 
-たとえば、カードの背景色と本文の文字サイズを変更するには、次の CSS を指定します。
+たとえば、次の CSS をファイルか OBS の「カスタム CSS」欄に書くと、半透明の背景に白い文字で表示できます。
 
 ```css
 .suzico-page .suzico-overlay {
+  padding: 12px;
   background: rgb(15 23 42 / 80%);
+  color: white;
 }
 
 .suzico-page .suzico-summary {

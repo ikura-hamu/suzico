@@ -44,6 +44,13 @@ command = ["summarize"]
 	if cfg.Observer.Git.Dir != cwd || cfg.Observer.Commands[0].Dir != filepath.Join(cwd, "tools") {
 		t.Fatal("observer paths not relative to the project")
 	}
+	if cfg.Server.CSSFile != "" {
+		t.Fatalf("unexpected default CSS file: %q", cfg.Server.CSSFile)
+	}
+	writeTestFile(t, path, "[server]\ncss_file = '.suzico/style.css'\n"+source)
+	if styled, err := Load(path, cwd); err != nil || styled.Server.CSSFile != filepath.Join(cwd, ".suzico", "style.css") {
+		t.Fatalf("project-relative CSS file: %q, %v", styled.Server.CSSFile, err)
+	}
 	if cfg.Summarizer.Format != "text" {
 		t.Fatalf("expected text format by default, got %q", cfg.Summarizer.Format)
 	}

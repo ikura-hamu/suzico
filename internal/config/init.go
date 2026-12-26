@@ -10,7 +10,10 @@ import (
 )
 
 const (
-	starterConfig = `[summarizer]
+	starterConfig = `[server]
+# css_file = ".suzico/style.css"
+
+[summarizer]
 # Set the executable and its arguments, for example ["./summarize"]
 command = []
 # prompt = "今やっていることと直近の進展を短い日本語で伝えてください。"

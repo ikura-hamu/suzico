@@ -12,7 +12,7 @@ import (
 
 func TestSummaryEvents(t *testing.T) {
 	display := NewDisplay()
-	handler := New(display).Handler
+	handler := New(display, nil).Handler
 	connect := func() *eventRecorder {
 		ctx, cancel := context.WithCancel(t.Context())
 		writer := &eventRecorder{ResponseRecorder: httptest.NewRecorder(), frames: make(chan string, 4)}

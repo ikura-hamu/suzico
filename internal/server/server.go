@@ -3,7 +3,9 @@ package server
 import (
 	"embed"
 	"encoding/json"
+	"log"
 	"net/http"
+	"os"
 	"time"
 )
 
@@ -12,16 +14,16 @@ var web embed.FS
 
 const writeTimeout = 5 * time.Second
 
-func New(display *Display) *http.Server {
+func New(display *Display, cssFile func() string) *http.Server {
 	return &http.Server{
-		Handler:           handler(display),
+		Handler:           handler(display, cssFile),
 		ReadHeaderTimeout: 5 * time.Second,
 		WriteTimeout:      writeTimeout,
 		IdleTimeout:       60 * time.Second,
 	}
 }
 
-func handler(display *Display) http.Handler {
+func handler(display *Display, cssFile func() string) http.Handler {
 	mux := http.NewServeMux()
 	for _, asset := range []struct{ pattern, name, mime string }{
 		{"GET /{$}", "web/index.html", "text/html; charset=utf-8"},
@@ -37,6 +39,23 @@ func handler(display *Display) http.Handler {
 			_, _ = w.Write(data)
 		})
 	}
+	mux.HandleFunc("GET /custom.css", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+		if cssFile == nil {
+			return
+		}
+		path := cssFile()
+		if path == "" {
+			return
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			log.Printf("server.css_file: %v", err)
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write(data)
+	})
 	mux.HandleFunc("GET /api/summary", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		value, _ := display.current()

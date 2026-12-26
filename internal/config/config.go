@@ -31,7 +31,8 @@ type commandObserver struct {
 
 type Config struct {
 	Server struct {
-		Listen string `toml:"listen"`
+		Listen  string `toml:"listen"`
+		CSSFile string `toml:"css_file"`
 	} `toml:"server"`
 	Observer struct {
 		Interval  duration `toml:"interval"`
@@ -93,6 +94,9 @@ func Load(path, cwd string) (Config, error) {
 	}
 	if !cfg.Observer.Git.Enabled && len(cfg.Observer.Commands) == 0 {
 		return cfg, errors.New("enable Git or configure at least one command observer")
+	}
+	if cfg.Server.CSSFile != "" {
+		cfg.Server.CSSFile = workspace.Resolve(cwd, cfg.Server.CSSFile)
 	}
 	cfg.Observer.Git.Dir = workspace.Resolve(cwd, cfg.Observer.Git.Dir)
 	seen := make(map[string]bool, len(cfg.Observer.Commands))
