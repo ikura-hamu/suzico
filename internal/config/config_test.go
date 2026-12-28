@@ -44,6 +44,13 @@ command = ["summarize"]
 	if cfg.Observer.Git.Dir != cwd || cfg.Observer.Commands[0].Dir != filepath.Join(cwd, "tools") {
 		t.Fatal("observer paths not relative to the project")
 	}
+	if cfg.Server.CSSFile != "" {
+		t.Fatalf("unexpected default CSS file: %q", cfg.Server.CSSFile)
+	}
+	writeTestFile(t, path, "[server]\ncss_file = '.suzico/style.css'\n"+source)
+	if styled, err := Load(path, cwd); err != nil || styled.Server.CSSFile != filepath.Join(cwd, ".suzico", "style.css") {
+		t.Fatalf("project-relative CSS file: %q, %v", styled.Server.CSSFile, err)
+	}
 	if cfg.Summarizer.Format != "text" {
 		t.Fatalf("expected text format by default, got %q", cfg.Summarizer.Format)
 	}
@@ -79,4 +86,25 @@ func readTestFile(t *testing.T, path string) string {
 		t.Fatal(err)
 	}
 	return string(data)
+}
+
+func TestRemoteCSSConfig(t *testing.T) {
+	cwd := t.TempDir()
+	path := filepath.Join(cwd, "config.toml")
+	load := func(value string) (Config, error) {
+		t.Helper()
+		writeTestFile(t, path, "[server]\ncss_file = '"+value+"'\n[summarizer]\ncommand = ['agent']\n")
+		return Load(path, cwd)
+	}
+	for _, raw := range []string{"https://example.org/theme.css?v=1&lang=ja", "http://localhost:9000/style.css"} {
+		cfg, err := load(raw)
+		if err != nil || cfg.Server.CSSFile != raw {
+			t.Errorf("CSS URL %q: got %q, %v", raw, cfg.Server.CSSFile, err)
+		}
+	}
+	for _, raw := range []string{"https://", "http:///missing-host", "ftp://example.org/a.css", "https://user:pass@example.org/style.css"} {
+		if _, err := load(raw); err == nil {
+			t.Errorf("accepted invalid CSS URL %q", raw)
+		}
+	}
 }

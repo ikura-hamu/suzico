@@ -52,7 +52,7 @@ func Run(parent context.Context, cfg config.Config, cwd, reloadPath string) erro
 		historyLimit = 0
 	}
 	display := server.NewDisplay()
-	httpServer := server.New(display)
+	httpServer := server.New(display, func() string { return settings().Server.CSSFile })
 	httpServer.BaseContext = func(net.Listener) context.Context { return ctx }
 	serverDone := make(chan error, 1)
 	pipe := pipeline{
